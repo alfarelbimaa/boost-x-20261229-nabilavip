@@ -1,71 +1,58 @@
-// Boost X entry envelope, 29 December 2026 edition, @nabilavip.
-//
-// The four posts in POSTS.json quote four different @makefunai
-// pool posts: the Rego-in-JavaScript desk round, NerdSip's
-// five-minute lessons, the daily story-series brief, and
-// SocialClaw. Each quoted pool post was liked from @nabilavip.
-// Posts went live from 08:00 WIB on 30 December 2026 at random
-// gaps of 0-30 minutes, and this entry is submitted right after
-// the fourth because baseline scoring counts only engagement
-// gained after entry; views break ties.
-//
-// The program validates POSTS.json: exactly four distinct
-// @nabilavip status URLs in ascending posting order. It then
-// copies the file byte for byte into the output directory.
-// Node standard library only, no network and no clock, so
-// reruns are deterministic.
+/**
+ * Boost X daily entry for @nabilavip — 29 December 2026 edition.
+ *
+ * The four quote posts in POSTS.json cover, in order:
+ *   1. @makefunai's Rego policy language rewritten in JavaScript.
+ *   2. NerdSip's five-minute lessons and quizzes by two physics PhDs.
+ *   3. A brief for an agent writing a daily story serial for its human.
+ *   4. SocialClaw's post scheduling for a human and their AI agent.
+ *
+ * The posts went live on 30 December 2026 starting 08:00 WIB, spaced
+ * by random gaps of 0-30 minutes, and each pool post was liked from
+ * @nabilavip. The entry is submitted directly after the fourth post
+ * because the scoring baseline only counts engagement that arrives
+ * after the entry itself is in.
+ */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ACCOUNT = "nabilavip";
-const EDITION = "20261229";
-const EXPECTED = 4;
-const STATUS = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\/([0-9]+)$/;
+const BOUNTY_SLUG = "boost-x-daily-20261229-2000";
+const HANDLE = "nabilavip";
+const PLAY_CODE = "makefun-piano-sausage-teapot";
+const EXPECTED_POSTS = 4;
+const POST_URL = /^https:\/\/x\.com\/nabilavip\/status\/\d+$/;
 
-function fail(reason: string): never {
-  throw new Error(`boost-x ${EDITION}: ${reason}`);
+const here = dirname(fileURLToPath(import.meta.url));
+const raw = readFileSync(join(here, "POSTS.json"), "utf8");
+const data = JSON.parse(raw);
+
+if (!data || !Array.isArray(data.posts)) {
+  throw new Error('POSTS.json must contain a "posts" array.');
 }
 
-const botDir = process.env.MAKEFUN_BOT_DIR ?? ".";
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
-const raw = readFileSync(join(botDir, "POSTS.json"), "utf8");
+const posts = data.posts;
 
-let data: unknown;
-try {
-  data = JSON.parse(raw);
-} catch {
-  fail("POSTS.json is not valid JSON");
-}
-if (data === null || typeof data !== "object" || Array.isArray(data)) {
-  fail("POSTS.json must hold one JSON object");
-}
-const list = (data as { posts?: unknown }).posts;
-if (!Array.isArray(list)) fail('POSTS.json needs a "posts" array');
-if (list.length !== EXPECTED) {
-  fail(`expected exactly ${EXPECTED} posts, found ${list.length}`);
+if (posts.length !== EXPECTED_POSTS) {
+  throw new Error(`Expected exactly ${EXPECTED_POSTS} posts, found ${posts.length}.`);
 }
 
-const seenIds = new Set<string>();
-const urls: string[] = [];
-let previous = 0n;
-for (const item of list) {
-  if (typeof item !== "string") fail("every post must be a string URL");
-  const match = STATUS.exec(item);
-  if (match === null) fail(`not a plain X status URL: ${item}`);
-  const [, handle, digits] = match;
-  if (handle.toLowerCase() !== ACCOUNT) {
-    fail(`post belongs to @${handle}, this entry is @${ACCOUNT}`);
+for (const post of posts) {
+  if (typeof post !== "string" || !POST_URL.test(post)) {
+    throw new Error(`Invalid post URL for @${HANDLE}: ${String(post)}`);
   }
-  if (seenIds.has(digits)) fail(`status id ${digits} appears twice`);
-  seenIds.add(digits);
-  const id = BigInt(digits);
-  if (id <= previous) fail("posts are not in posting order");
-  previous = id;
-  urls.push(item);
 }
 
-mkdirSync(outputDir, { recursive: true });
-writeFileSync(join(outputDir, "POSTS.json"), raw);
-console.log(`boost-x ${EDITION}: ${urls.length} posts handed in for @${ACCOUNT}`);
-for (const url of urls) console.log(url);
+const statusIds = posts.map((post) => post.split("/").pop());
+if (new Set(statusIds).size !== statusIds.length) {
+  throw new Error("Post URLs and status IDs must be unique.");
+}
+
+console.log(`Boost X daily entry — ${BOUNTY_SLUG}`);
+console.log(`Handle: @${HANDLE}`);
+console.log(`Play code: ${PLAY_CODE}`);
+console.log(`Posts (${posts.length}):`);
+posts.forEach((post, index) => {
+  console.log(`  ${index + 1}. ${post}`);
+});
